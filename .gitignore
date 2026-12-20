@@ -21,3 +21,6 @@ __pycache__/
 
 # macOS files
 .DS_Store
+
+# agensi file
+agensi-skill/

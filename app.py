@@ -33,20 +33,12 @@ for content_type in CONTENT_TYPES:
     st.session_state.setdefault(f"{content_type}_job", None)
     st.session_state.setdefault(f"{content_type}_error", None)
 
+
 # Create a shared thread pool for background AI generation
 @st.cache_resource
 def get_generation_executor():
     return ThreadPoolExecutor(max_workers=3, thread_name_prefix="notes-generation")
 
-# Start an AI generation task in the background
-# Run AI requests in the background so navigation does not cancel them.
-def start_generation(content_type, generator, *args):
-    job = st.session_state[f"{content_type}_job"]
-    if job is None or job.done():
-        st.session_state[f"{content_type}_error"] = None
-        st.session_state[f"{content_type}_job"] = get_generation_executor().submit(
-            generator, *args
-        )
 
 # Collect completed background AI tasks
 def collect_completed_generations():
@@ -60,10 +52,12 @@ def collect_completed_generations():
             finally:
                 st.session_state[f"{content_type}_job"] = None
 
+
 # Check whether a generation task is still running
 def generation_in_progress(content_type):
     job = st.session_state[f"{content_type}_job"]
     return job is not None and not job.done()
+
 
 # Create a hash to detect whether generated notes have changed
 def draft_signature(title):
@@ -72,6 +66,7 @@ def draft_signature(title):
         + [st.session_state[content_type] for content_type in CONTENT_TYPES]
     )
     return hashlib.sha256(draft.encode()).hexdigest()
+
 
 # Shared UI for summary, flashcard, and quiz generation.
 def render_generator(
@@ -100,14 +95,28 @@ def render_generator(
         if not text.strip():
             st.error("No readable text found in the PDF.")
         else:
-            args = (text, difficulty) if difficulty else (text,)
-            start_generation(content_type, generator, *args)
-            st.rerun()
+            try:
+                with st.spinner(f"Generating {content_type}..."):
+                    if difficulty:
+                        result = generator(text, difficulty)
+                    else:
+                        result = generator(text)
+
+                    st.session_state[content_type] = result
+                    st.session_state[f"{content_type}_error"] = None
+
+                st.success("Generation completed!")
+
+            except Exception as e:
+                st.error(f"Generation failed: {e}")
+                st.exception(e)
 
     if error := st.session_state[f"{content_type}_error"]:
         error_text = str(error).upper()
         if "503" in error_text or "UNAVAILABLE" in error_text:
-            error_message = "The AI service is busy right now. Please try again in a moment."
+            error_message = (
+                "The AI service is busy right now. Please try again in a moment."
+            )
         elif content_type == "flashcards":
             error_message = "Something went wrong while generating flashcards."
         else:
@@ -128,6 +137,7 @@ def render_generator(
             mime="text/plain",
             key=f"download_{content_type}",
         )
+
 
 # Display notes saved in the SQLite database
 def render_saved_notes():
@@ -157,13 +167,16 @@ def render_saved_notes():
                 )
             if quiz:
                 st.subheader("🧠 Quiz")
-                st.text_area("Saved Quiz", quiz, height=300, key=f"saved_quiz_{note_id}")
+                st.text_area(
+                    "Saved Quiz", quiz, height=300, key=f"saved_quiz_{note_id}"
+                )
 
             st.divider()
             if st.button("🗑️ Delete This Note", key=f"delete_{note_id}"):
                 delete_note(note_id)
                 st.success("Note deleted successfully!")
                 st.rerun()
+
 
 # Collect completed background results before rendering the page.
 collect_completed_generations()
@@ -199,7 +212,11 @@ if uploaded_file is not None:
     name_column, size_column = st.columns(2)
     name_column.markdown(f"**Name:** {uploaded_file.name}")
     size = uploaded_file.size
-    size_text = f"{size / 1024:.2f} KB" if size < 1024 * 1024 else f"{size / (1024 * 1024):.2f} MB"
+    size_text = (
+        f"{size / 1024:.2f} KB"
+        if size < 1024 * 1024
+        else f"{size / (1024 * 1024):.2f} MB"
+    )
     size_column.markdown(f"**Size:** {size_text}")
 
     # Extract PDF text and clean it before sending it to Gemini.
@@ -255,10 +272,14 @@ if uploaded_file is not None:
         render_saved_notes()
 
 # Save the current draft only after the user confirms it.
-if uploaded_file is not None and any(st.session_state[content] for content in CONTENT_TYPES):
+if uploaded_file is not None and any(
+    st.session_state[content] for content in CONTENT_TYPES
+):
     st.divider()
     st.subheader("💾 Save Your Generated Notes")
-    active_generation = any(generation_in_progress(content) for content in CONTENT_TYPES)
+    active_generation = any(
+        generation_in_progress(content) for content in CONTENT_TYPES
+    )
 
     if active_generation:
         st.info("Wait for all active generations to finish before saving this note.")
@@ -276,7 +297,9 @@ if uploaded_file is not None and any(st.session_state[content] for content in CO
             if not title.strip():
                 st.error("Add a note title before saving.")
             elif signature == st.session_state.saved_draft_signature:
-                st.info("This version is already saved. Edit or generate more content to save a new version.")
+                st.info(
+                    "This version is already saved. Edit or generate more content to save a new version."
+                )
             else:
                 save_notes(
                     title.strip(),

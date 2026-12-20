@@ -1,9 +1,9 @@
 import os
+
 from dotenv import load_dotenv
 from google import genai
-from utils.prompts import SUMMARY_PROMPT
-from utils.prompts import FLASHCARD_PROMPT
-from utils.prompts import QUIZ_PROMPT
+
+from utils.prompts import FLASHCARD_PROMPT, QUIZ_PROMPT, SUMMARY_PROMPT
 
 # reads .env file.
 load_dotenv()

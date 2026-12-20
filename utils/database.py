@@ -1,11 +1,9 @@
 import sqlite3
 
-
 connection = sqlite3.connect("notes.db", check_same_thread=False)
 cursor = connection.cursor()
 
-cursor.execute(
-    """
+cursor.execute("""
     CREATE TABLE IF NOT EXISTS notes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         filename TEXT,
@@ -15,8 +13,7 @@ cursor.execute(
         title TEXT,
         created_at TEXT
     )
-    """
-)
+    """)
 
 columns = {column[1] for column in cursor.execute("PRAGMA table_info(notes)")}
 if "title" not in columns:
@@ -43,13 +40,11 @@ def save_notes(title, filename, summary, flashcards, quiz):
 
 
 def get_notes():
-    return cursor.execute(
-        """
+    return cursor.execute("""
         SELECT id, title, filename, summary, flashcards, quiz, created_at
         FROM notes
         ORDER BY datetime(created_at) DESC, id DESC
-        """
-    ).fetchall()
+        """).fetchall()
 
 
 def delete_note(note_id):
